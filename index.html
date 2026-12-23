@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>눈 오는 마을 | 엔하이픈 비공식 팬페이지</title>
+<style>
+  :root {
+    --ink: #2b3350; --paper: #fffdf6; --snow: #e6eef4; --pine: #2f5d56;
+    --berry: #b23a55; --line: #2b3350; --muted: #59627c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--snow); color: var(--ink);
+    font-family: "Galmuri11", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere;
+  }
+  main { width: min(100% - 24px, 480px); margin: 0 auto; padding: 14px 0 40px; }
+  header { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 10px; }
+  h1 { font-size: 22px; line-height: 1.25; margin: 0; }
+  header p { margin: 0; font-size: 14px; color: var(--muted); }
+  #count { flex: none; font-size: 14px; font-weight: 700; text-align: right; }
+  h2 { font-size: 18px; margin: 0 0 8px; }
+
+  .game { background: var(--pine); border: 3px solid var(--line); border-radius: 14px; padding: 10px; }
+  .screen { position: relative; aspect-ratio: 1; max-width: min(100%, 56vh); margin: 0 auto; }
+  canvas { display: block; width: 100%; height: 100%; border-radius: 6px; image-rendering: pixelated; touch-action: manipulation; }
+
+  .talk {
+    position: absolute; left: 6px; right: 6px; bottom: 6px; padding: 10px 12px;
+    background: var(--paper); border: 3px solid var(--line); border-radius: 8px; font-size: 15px;
+  }
+  .talk.top { top: 6px; bottom: auto; }
+  .talk .face { float: left; width: 60px; height: 54px; margin-right: 10px; image-rendering: pixelated; }
+  .talk .row { clear: both; }
+  .talk[hidden] { display: none; }
+  .talk p { margin: 0 0 8px; min-height: 1.6em; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  .talk label { display: block; font-size: 13px; margin-bottom: 6px; }
+  input, textarea {
+    display: block; width: 100%; font: inherit; font-size: 16px; color: inherit;
+    padding: 5px 8px; border: 2px solid var(--line); border-radius: 6px; background: #fff;
+  }
+  textarea { resize: none; height: 58px; }
+  button {
+    font: inherit; font-weight: 700; color: var(--ink); background: #fff; min-height: 40px;
+    padding: 4px 14px; border: 2px solid var(--line); border-radius: 8px; cursor: pointer;
+  }
+  button.main { background: var(--berry); color: #fff; }
+  button:active { transform: translateY(2px); }
+  :focus-visible { outline: 3px solid #e8a33d; outline-offset: 2px; }
+
+  .controls { display: flex; justify-content: space-between; align-items: center; padding: 10px 6px 2px; }
+  .pad { display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 40px); }
+  .pad button { padding: 0; min-height: 0; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .pad [data-d=up] { grid-area: 1 / 2; } .pad [data-d=left] { grid-area: 2 / 1; }
+  .pad [data-d=right] { grid-area: 2 / 3; } .pad [data-d=down] { grid-area: 3 / 2; }
+  .side { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
+  #act { min-width: 104px; min-height: 56px; border-radius: 28px; }
+  #snow { font-size: 14px; }
+  .help { font-size: 14px; color: var(--muted); margin: 8px 2px 22px; }
+
+  .board { background: var(--ink); color: var(--paper); border-radius: 14px; padding: 16px; margin-bottom: 22px; }
+  .board ul { list-style: none; margin: 0; padding: 0; }
+  .board li { border-top: 2px dotted #6d779c; padding: 10px 0; }
+  .board li div { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .board b { color: #ffd98a; font-size: 14px; }
+  .board li p { margin: 2px 0 0; }
+  .board li button { min-height: 32px; padding: 0 10px; font-size: 13px; background: transparent; color: inherit; border-color: #8f99bd; }
+  .board .note { font-size: 13px; color: #c9d0e6; margin: 10px 0 0; }
+  footer { font-size: 14px; color: var(--muted); }
+  footer p { margin: 0 0 6px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1 id="title"></h1><p>엔하이픈 비공식 팬페이지</p></div>
+    <div id="count" aria-live="polite"></div>
+  </header>
+
+  <section class="game" aria-label="마을 돌아다니기">
+    <div class="screen">
+      <canvas id="view" width="960" height="960" role="img" aria-label="눈 내리는 작은 시골마을 지도"></canvas>
+      <div class="talk" id="talk" role="dialog" aria-label="대화창" hidden></div>
+    </div>
+    <div class="controls">
+      <div class="pad">
+        <button data-d="up" aria-label="위로">▲</button>
+        <button data-d="left" aria-label="왼쪽으로">◀</button>
+        <button data-d="right" aria-label="오른쪽으로">▶</button>
+        <button data-d="down" aria-label="아래로">▼</button>
+      </div>
+      <div class="side">
+        <button id="act" class="main">말 걸기</button>
+        <button id="snow"></button>
+      </div>
+    </div>
+  </section>
+  <p class="help">방향키나 버튼으로 걸어요. 강아지나 집을 바라보고 스페이스바 또는 "말 걸기"를 눌러요.</p>
+
+  <section class="board">
+    <h2>응원 광장</h2>
+    <ul id="list"></ul>
+    <p class="note">놀이용 방명록이라 멤버에게 실제로 전달되지는 않아요. 메시지는 이 기기에만 저장돼요. 실명과 연락처는 쓰지 마세요.</p>
+  </section>
+
+  <footer>
+    <p id="about"></p>
+    <p>도시를 돌아다니는 방식은 포켓몬 게임에서 아이디어를 얻었어요. 코드와 픽셀 그림은 생성형 AI로 만들었어요.</p>
+    <p>팬이 만든 비공식 페이지이며 소속사와 관련이 없어요.</p>
+  </footer>
+</main>
+
+<script>
+/* =====================================================
+   여기부터 직접 바꿔도 되는 부분
+   ===================================================== */
+const TITLE = "눈 오는 마을";
+const ABOUT = "겨울을 맞은 평화로운 시골마을이에요. 멤버의 집 네 채가 있고, 두 채는 아직 짓고 있어요.";
+
+// 마을 지도. 한 글자가 한 칸이에요.
+// 집: 멤버의 집, 길: 도로, 강: 개울, 다: 다리, 공: 공원, 습: 습지
+const MAP = [
+  "집길강길집",
+  "공길강길집",
+  "집길다길공",
+  "집길강길집",
+  "공공강습공",
+];
+
+// 집 주인. 지도에서 왼쪽 위부터 "집"이 나오는 순서예요.
+const OWNERS = ["정원", "제이", "제이크", "선우", "성훈", "니키"];
+
+// 아직 짓고 있는 집. 여기 적힌 멤버의 집은 공사 중으로 보이고 들어갈 수 없어요.
+const BUILDING = ["제이", "선우"];
+
+// 강아지. x는 왼쪽에서, y는 위에서 몇 번째 칸인지예요. (0부터 세요)
+const DOGS = [
+  { name: "마음이", owner: "정원",   x: 0, y: 1, look: "maeum" },
+  { name: "레일라", owner: "제이크", x: 4, y: 2, look: "layla" },
+  { name: "가을이", owner: "성훈",   x: 0, y: 4, look: "gaeul" },
+  { name: "비스코", owner: "니키",   x: 4, y: 4, look: "bisco" },
+];
+
+// 캐릭터가 처음 서 있는 칸
+const START = { x: 1, y: 3 };
+
+// 누가 열어도 보이는 첫 응원 메시지. text가 비어 있으면 보이지 않아요.
+const FIRST_MESSAGE = { to: "정원", by: "마을지기", text: "" };
+/* =====================================================
+   직접 바꾸는 부분 끝
+   ===================================================== */
+
+const $ = (id) => document.getElementById(id);
+const N = 5, T = 32, SIZE = N * T, SCALE = 6;
+const view = $("view"), vctx = view.getContext("2d");
+const art = document.createElement("canvas"); art.width = art.height = SIZE;
+const g = art.getContext("2d");
+$("title").textContent = TITLE;
+$("about").textContent = ABOUT;
+
+/* ---------- 픽셀 그림 ---------- */
+const PAL = {
+  k: "#5b4640", w: "#ffffff", s: "#dbe1ec", c: "#f6e3bd", a: "#e2b780", g: "#d6a765",
+  b: "#2a2226", n: "#7d5148", t: "#f08a98", m: "#d9447a", y: "#c9d2de",
+};
+// 왼쪽 절반만 그리고 오른쪽은 거울처럼 뒤집어요.
+const DOG_ART = {
+  gaeul: ["......kkkk","....kkwwww","...kwwswww","..kkwwwwsw",".kwwkwwwww","kwswkwwbww","kswwkwwbww","kwswkwwwwb",".kwwkwwwwb","..kkkwwwww","....kkwwww","...kkmmmmm","...kwwwwwm","..kwswwwww","..kwwwswww","..kwswkwww","..kwwwkwwk","...kkkkkkk"],
+  maeum: ["..........",".....kkkkk","...kkwwwww","..kwwwwwww",".kswwwwwww",".ksswwbbww",".ksskwbbww",".ksskwwwbb",".ksskwwwbb",".kskwwwwwb","..kkkwwwww","....kkwwww","...kwwwwww","...kwwswww","..kwwwwsww","..kwwwkwww","..kwwwkwwk","...kkkkkkk"],
+  bisco: ["......kkkk","....kkcccc","..kkcccccc",".kaakccccc","kaaakccccc","kaaakccbcw","kaaakcwwww","kaaakwwwwn",".kaakwwwwn","..kkkwwwtt","....kkwwtt","...kkwwwww","...kcwwwwy","..kccwwwww","..kccwwwww","..kccwkwww","..kwwwkwwk","...kkkkkkk"],
+  layla: ["..kk......",".kggk.kkkk",".kggkkcccw",".kggcccccw","..kccccccw","..kcccbcww","..kcccbcww","..kkcwwwwb","...kwwwwwb","....kwwttt","....kkwwtt","...kwwwwww","..kcwwwwww","..kccwwwww","..kcccwwww","..kccwkwww","..kwwwkwwk","...kkkkkkk"],
+};
+const TAIL = { gaeul: "w", maeum: "w", bisco: "a", layla: "c" };
+
+const px = (c, x, y, w = 1, h = 1) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+// 칸마다 늘 같은 자리에 무늬를 찍기 위한 간단한 난수
+const rnd = (x, y, i) => { const v = Math.sin(x * 127.1 + y * 311.7 + i * 74.7) * 43758.5; return v - Math.floor(v); };
+
+function drawDog(look, x, y, f) {
+  const c = PAL[TAIL[look]], big = look === "layla" ? 2 : 0, up = f ? 2 : 0;
+  px(PAL.k, x + 17, y + 9 - up - big, 5 + big, 5 + big);
+  px(c, x + 17, y + 10 - up - big, 4 + big, 3 + big);
+  DOG_ART[look].forEach((r, j) => {
+    [...(r + [...r].reverse().join(""))].forEach((ch, i) => { if (ch !== ".") px(PAL[ch], x + i, y + j); });
+  });
+}
+function snowGround(x, y, X, Y) {
+  px("#f3f7fb", X, Y, T, T);
+  for (let i = 0; i < 7; i++) px("#dbe6f0", X + 2 + Math.floor(rnd(x, y, i) * 27), Y + 2 + Math.floor(rnd(y, x, i + 9) * 27), 2, 1);
+}
+function tree(X, Y) {
+  px("#7a5a45", X + 6, Y + 17, 3, 4);
+  [[5, 5, 0], [3, 9, 4], [1, 13, 9], [0, 15, 13]].forEach(([dx, w, dy]) => {
+    px("#3f7468", X + dx, Y + dy + 1, w, 4); px("#ffffff", X + dx, Y + dy, w, 2);
+  });
+}
+function site(X, Y, f) {
+  px("#c9b79e", X + 2, Y + 24, 28, 6); px("#ffffff", X + 4, Y + 25, 5, 2); px("#ffffff", X + 23, Y + 27, 5, 2);
+  // 나무 뼈대
+  [5, 14, 24].forEach((d) => px("#a87b4f", X + d, Y + 9, 3, 17));
+  px("#c4986a", X + 5, Y + 9, 22, 3);
+  for (let i = 0; i < 6; i++) { px("#c4986a", X + 4 + i * 2, Y + 8 - i, 3, 2); px("#c4986a", X + 25 - i * 2, Y + 8 - i, 3, 2); }
+  px("#ffffff", X + 13, Y + 1, 6, 2); px("#ffffff", X + 5, Y + 8, 7, 1);
+  // 세모 표지판
+  for (let i = 0; i < 5; i++) px("#f2b632", X + 15 - i, Y + 11 + i * 2, 2 + i * 2, 2);
+  px("#2b2226", X + 15, Y + 14, 2, 4); px("#2b2226", X + 15, Y + 19, 2, 1);
+  // 줄무늬 가로대
+  px("#5b4640", X + 5, Y + 23, 2, 8); px("#5b4640", X + 25, Y + 23, 2, 8);
+  px("#ffffff", X + 2, Y + 23, 28, 4);
+  for (let i = 0; i < 5; i++) px("#e07a2f", X + 2 + i * 6, Y + 23, 3, 4);
+  px(f ? "#ffd23f" : "#c9762b", X + 3, Y + 20, 3, 3); px(f ? "#c9762b" : "#ffd23f", X + 26, Y + 20, 3, 3);
+}
+const ROOFS = ["#a8505b", "#4f6fa0", "#b5793f", "#6d5a94", "#3f7f77", "#8b5a4a"];
+function house(X, Y, k, f) {
+  px("#8b6b57", X + 21, Y + 1, 4, 7); px("#fff", X + 20, Y, 6, 2);
+  if (f) px("#d3dce6", X + 23, Y - 3, 3, 2);
+  for (let i = 0; i < 6; i++) {
+    px(ROOFS[k % 6], X + 9 - i * 1.5 | 0, Y + 4 + i * 2, 14 + i * 3, 2);
+  }
+  px("#ffffff", X + 9, Y + 3, 14, 4); px("#ffffff", X + 6, Y + 6, 4, 3); px("#ffffff", X + 22, Y + 6, 4, 3);
+  px("#ffffff", X + 13, Y + 7, 3, 2);
+  px("#ecd9b8", X + 4, Y + 16, 24, 13); px("#c9ae86", X + 4, Y + 27, 24, 2);
+  px("#6b4a3a", X + 13, Y + 19, 7, 10); px("#e8c15a", X + 18, Y + 24, 1, 1);
+  px("#6b4a3a", X + 6, Y + 19, 6, 6); px("#ffd978", X + 7, Y + 20, 4, 4);
+  px("#6b4a3a", X + 21, Y + 19, 6, 6); px("#ffd978", X + 22, Y + 20, 4, 4);
+  px("#ffffff", X + 2, Y + 29, 28, 2);
+}
+function tile(ch, x, y, f, k) {
+  const X = x * T, Y = y * T;
+  if (ch === "강" || ch === "다") {
+    px("#7fb6d6", X, Y, T, T); px("#eef5fa", X, Y, 3, T); px("#eef5fa", X + 29, Y, 3, T);
+    for (let i = 0; i < 5; i++) px("#b9dcec", X + 6 + Math.floor(rnd(x, y, i) * 15) + (f ? 2 : 0), Y + 3 + i * 6, 5, 1);
+    if (ch === "다") {
+      px("#6f4f3c", X - 1, Y + 6, T + 2, 20);
+      for (let i = 0; i < 8; i++) px("#b98a62", X + i * 4, Y + 8, 3, 16);
+      px("#ffffff", X - 1, Y + 4, T + 2, 3); px("#ffffff", X - 1, Y + 24, T + 2, 2);
+    }
+    return;
+  }
+  snowGround(x, y, X, Y);
+  if (ch === "길") {
+    px("#cfc6bd", X + 3, Y, 26, T);
+    for (let i = 0; i < 9; i++) px("#b7aca2", X + 5 + Math.floor(rnd(x, y, i * 3.7) * 20), Y + 2 + Math.floor(rnd(y + 5, x, i * 9.1) * 27), 3, 2);
+  }
+  if (ch === "공") { tree(X + 2, Y + 1); if (!DOGS.some((d) => d.x === x && d.y === y)) tree(X + 16, Y + 9); }
+  if (ch === "습") {
+    px("#a9cddd", X + 5, Y + 12, 22, 13); px("#8fbdd2", X + 8, Y + 15, 14, 2);
+    for (let i = 0; i < 6; i++) { px("#a98b4f", X + 4 + i * 4, Y + 6 + (i % 2) * 2, 1, 11); px("#7a5a38", X + 4 + i * 4, Y + 4 + (i % 2) * 2, 2, 4); }
+  }
+  if (ch === "집") BUILDING.includes(OWNERS[k]) ? site(X, Y, f) : house(X, Y, k, f);
+}
+function drawFan(X, Y, dir, step) {
+  px("rgba(43,51,80,.18)", X + 3, Y + 21, 12, 2);
+  const coat = "#c9485f", skin = "#f7d3b5", hair = "#4b3a3a";
+  px("#3b4566", X + 5, Y + 18, 3, step === 1 ? 2 : 4); px("#3b4566", X + 10, Y + 18, 3, step === 2 ? 2 : 4);
+  px(coat, X + 3, Y + 12, 12, 7); px("#a63950", X + 3, Y + 17, 12, 1);
+  px(hair, X + 3, Y + 5, 12, 7);
+  if (dir === "down") { px(skin, X + 4, Y + 6, 10, 6); px("#2b2b33", X + 6, Y + 8, 1, 2); px("#2b2b33", X + 11, Y + 8, 1, 2); px("#f3a3a0", X + 5, Y + 10); px("#f3a3a0", X + 12, Y + 10); }
+  if (dir === "left") { px(skin, X + 3, Y + 6, 7, 6); px("#2b2b33", X + 5, Y + 8, 1, 2); }
+  if (dir === "right") { px(skin, X + 8, Y + 6, 7, 6); px("#2b2b33", X + 12, Y + 8, 1, 2); }
+  px("#fff4d6", X + 3, Y + 11, 12, 2);
+  px("#3d6f9e", X + 3, Y + 2, 12, 4); px("#ffffff", X + 3, Y + 5, 12, 1); px("#ffffff", X + 7, Y, 4, 2);
+}
+
+/* ---------- 마을 상태 ---------- */
+let houseNo = 0;
+const HOUSES = {};
+MAP.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "집") { HOUSES[x + "," + y] = { k: houseNo, owner: OWNERS[houseNo] || "누군가" }; houseNo++; } }));
+const me = { ...START, dir: "down", px: START.x * T, py: START.y * T, moving: false, step: 0 };
+const DIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+const met = new Set();
+let held = null;
+
+const inside = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+const dogAt = (x, y) => DOGS.find((d) => d.x === x && d.y === y);
+const canWalk = (x, y) => inside(x, y) && !"집강".includes(MAP[y][x]) && !dogAt(x, y);
+function facing() {
+  const x = me.x + DIR[me.dir][0], y = me.y + DIR[me.dir][1];
+  if (!inside(x, y)) return null;
+  const dog = dogAt(x, y);
+  if (dog) return { dog, x, y };
+  return HOUSES[x + "," + y] ? { house: HOUSES[x + "," + y], x, y } : null;
+}
+function walk(dir) {
+  if (me.moving || !talk.hidden) return;
+  me.dir = dir;
+  const x = me.x + DIR[dir][0], y = me.y + DIR[dir][1];
+  if (!canWalk(x, y)) return;
+  me.x = x; me.y = y; me.moving = true; me.step = me.step === 1 ? 2 : 1;
+}
+
+/* ---------- 눈 ---------- */
+let snowing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const flakes = Array.from({ length: 70 }, (_, i) => ({ x: rnd(i, 1, 2) * SIZE, y: rnd(i, 3, 4) * SIZE, v: 9 + rnd(i, 5, 6) * 14, s: rnd(i, 7, 8) > .75 ? 2 : 1 }));
+const snowLabel = () => { $("snow").textContent = snowing ? "눈 그치기" : "눈 내리기"; };
+$("snow").onclick = () => { snowing = !snowing; snowLabel(); };
+snowLabel();
+
+/* ---------- 화면 그리기 ---------- */
+function label(text, cx, y) {
+  vctx.font = "bold 30px 'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+  vctx.textAlign = "center"; vctx.textBaseline = "middle";
+  const w = vctx.measureText(text).width + 20;
+  const x = Math.max(w / 2 + 4, Math.min(960 - w / 2 - 4, cx));
+  vctx.fillStyle = "#2b3350"; vctx.fillRect(x - w / 2, y - 20, w, 40);
+  vctx.fillStyle = "#fffdf6"; vctx.fillText(text, x, y + 1);
+}
+let last = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  const f = Math.floor(now / 450) % 2;
+  if (me.moving) {
+    const s = 150 * dt, tx = me.x * T, ty = me.y * T;
+    me.px += Math.sign(tx - me.px) * Math.min(s, Math.abs(tx - me.px));
+    me.py += Math.sign(ty - me.py) * Math.min(s, Math.abs(ty - me.py));
+    if (me.px === tx && me.py === ty) { me.moving = false; if (held) walk(held); }
+  }
+  MAP.forEach((r, y) => [...r].forEach((ch, x) => { if (ch !== "다") tile(ch, x, y, f, HOUSES[x + "," + y]?.k); }));
+  MAP.forEach((r, y) => [...r].forEach((ch, x) => { if (ch === "다") tile(ch, x, y, f); }));
+  DOGS.forEach((d) => drawDog(d.look, d.x * T + 5, d.y * T + 11 - (hop === d ? Math.abs(Math.sin(now / 110)) * 5 | 0 : 0), f));
+  drawFan(Math.round(me.px) + 7, Math.round(me.py) + 6, me.dir, me.moving ? me.step : 0);
+  if (snowing) flakes.forEach((p) => {
+    p.y += p.v * dt; p.x += Math.sin(now / 900 + p.v) * 6 * dt;
+    if (p.y > SIZE) { p.y = -2; p.x = Math.random() * SIZE; }
+    px("#ffffff", p.x | 0, p.y | 0, p.s, p.s);
+    px("rgba(120,150,185,.45)", p.x | 0, (p.y | 0) + p.s, p.s, 1);
+  });
+  vctx.imageSmoothingEnabled = false;
+  vctx.drawImage(art, 0, 0, SIZE * SCALE, SIZE * SCALE);
+  for (const key in HOUSES) { const [x, y] = key.split(",").map(Number); label(HOUSES[key].owner + (BUILDING.includes(HOUSES[key].owner) ? " 공사 중" : ""), (x + .5) * T * SCALE, (y + .09) * T * SCALE + 6); }
+  const near = !me.moving && facing();
+  if (near && near.dog) label(near.dog.name, (near.x + .5) * T * SCALE, near.y * T * SCALE + 34);
+  $("act").disabled = !near; $("act").style.opacity = near ? 1 : .5;
+  requestAnimationFrame(frame);
+}
+
+/* ---------- 대화창 ---------- */
+const talk = $("talk");
+let hop = null, typing = 0;
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+function face(dog) {
+  const c = el("canvas", { width: 20, height: 18, className: "face" }), x = c.getContext("2d");
+  DOG_ART[dog.look].forEach((r, j) => [...(r + [...r].reverse().join(""))].forEach((ch, i) => { if (ch !== ".") { x.fillStyle = PAL[ch]; x.fillRect(i, j, 1, 1); } }));
+  return c;
+}
+function say(text, buttons) {
+  talk.classList.toggle("top", me.y >= 3);
+  held = null; talk.hidden = false; clearInterval(typing);
+  const p = el("p"), row = el("div", { className: "row" });
+  buttons.forEach(([name, fn, main]) => row.append(el("button", { textContent: name, onclick: fn, className: main ? "main" : "" })));
+  talk.replaceChildren(...(hop ? [face(hop)] : []), p, row);
+  let i = 0;
+  typing = setInterval(() => { p.textContent = text.slice(0, ++i); if (i >= text.length) clearInterval(typing); }, 28);
+  row.firstChild.focus({ preventScroll: true });
+}
+function close() { clearInterval(typing); talk.hidden = true; hop = null; $("act").focus({ preventScroll: true }); }
+function interact() {
+  if (me.moving || !talk.hidden) return;
+  const f = facing();
+  if (!f) return;
+  if (f.dog) {
+    hop = f.dog; met.add(f.dog.name); showCount();
+    say(`멍! 나는 ${f.dog.name}. ${f.dog.owner}에게 전할 말이 있어?`, [["전해 줘", () => write(f.dog.owner, f.dog.name), true], ["다음에", close]]);
+  } else {
+    const dog = DOGS.find((d) => d.owner === f.house.owner);
+    if (BUILDING.includes(f.house.owner)) return say(`공사 중! ${f.house.owner}네 하우스는 아직 짓고 있어서 들어갈 수 없다.`, [["알겠어", close, true]]);
+    if (dog) say(`${f.house.owner}의 집이다. 가까이 있는 ${dog.name}에게 말을 맡겨 보자.`, [["알겠어", close, true]]);
+    else say(`${f.house.owner}의 집이다. 문 앞에 우체통이 있다.`, [["편지 넣기", () => write(f.house.owner, ""), true], ["다음에", close]]);
+  }
+}
+function write(to, dog) {
+  clearInterval(typing);
+  const by = el("input", { maxLength: 10, placeholder: "비워 두면 익명" });
+  const text = el("textarea", { maxLength: 100 });
+  const warn = el("p", { textContent: "" }); warn.setAttribute("role", "alert"); warn.style.minHeight = "0"; warn.style.color = "#b23a55";
+  text.oninput = () => { warn.textContent = ""; };
+  const send = () => {
+    if (!text.value.trim()) { warn.textContent = "메시지를 한 글자 이상 써 주세요."; text.focus(); return; }
+    notes.unshift({ id: Date.now(), to, dog, by: by.value.trim() || "익명", text: text.value.trim() });
+    const ok = save(); render();
+    say((dog ? "멍! 잘 맡아 둘게!" : "편지를 우체통에 넣었다.") + (ok ? "" : " (이 브라우저에는 저장되지 않아서 새로고침하면 사라져요.)"), [["안녕", close, true]]);
+  };
+  talk.replaceChildren(
+    el("label", {}, "닉네임 (10자까지)", by), el("label", {}, `${to}에게 (100자까지)`, text), warn,
+    el("div", { className: "row" }, el("button", { textContent: "맡기기", className: "main", onclick: send }), el("button", { textContent: "그만두기", onclick: close })));
+  text.focus({ preventScroll: true });
+}
+function showCount() { $("count").textContent = `만난 강아지 ${met.size}/${DOGS.length}`; }
+
+/* ---------- 응원 광장 ---------- */
+const KEY = "snow-village-notes";
+let notes = [];
+try { const v = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(v)) notes = v; } catch (e) {}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(notes)); return true; } catch (e) { return false; } }
+function render() {
+  const all = FIRST_MESSAGE.text ? [...notes, { ...FIRST_MESSAGE, first: true }] : notes;
+  const items = all.map((n) => {
+    const head = el("div", {}, el("b", { textContent: `${n.to}에게${n.dog ? `, ${n.dog} 편` : ""}` }));
+    if (!n.first) {
+      const del = el("button", { textContent: "삭제", onclick: () => { notes = notes.filter((m) => m !== n); save(); render(); } });
+      del.setAttribute("aria-label", `${n.to}에게 쓴 메시지 삭제`); head.append(del);
+    }
+    return el("li", {}, head, el("p", { textContent: n.text }), el("small", { textContent: n.by }));
+  });
+  $("list").replaceChildren(...(items.length ? items : [el("li", { textContent: "아직 메시지가 없어요. 마을에서 강아지를 만나 첫 마디를 맡겨 보세요." })]));
+}
+
+/* ---------- 조작 ---------- */
+const KEYS = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !talk.hidden) return close();
+  if (!talk.hidden || /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (KEYS[e.key]) { e.preventDefault(); held = KEYS[e.key]; walk(held); }
+  if (e.key === " " && !(e.target.tagName === "BUTTON" && e.target.id !== "act")) { e.preventDefault(); if (!e.repeat) interact(); }
+});
+addEventListener("keyup", (e) => { if (KEYS[e.key] === held) held = null; });
+addEventListener("blur", () => { held = null; });
+document.querySelectorAll(".pad button").forEach((b) => {
+  b.addEventListener("pointerdown", () => { held = b.dataset.d; walk(held); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((n) => b.addEventListener(n, () => { held = null; }));
+  b.addEventListener("click", (e) => { if (e.detail === 0) walk(b.dataset.d); });
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+});
+$("act").onclick = interact;
+
+showCount(); render(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
